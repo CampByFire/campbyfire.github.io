@@ -80,8 +80,8 @@ import type { Ui } from './App';
 import { CallLabel, backToWork, callToFire, finish, pauseHere } from './Camp';
 import { heroLevel } from '../game/rules';
 import { GIcon, LIcon } from './Icon';
-import { comeBack, ignite, letGo } from './magic/spells';
-import { bedtime, expectJoin, expectLetter, lairFall } from './magic/world';
+import { ignite } from './magic/spells';
+import { lairFall } from './magic/world';
 import { Chips, HabitWeekView, LevelMark, QuestDot, TaskMeta, WeekdayPicker, questName } from './parts';
 import { QuestIconPicker } from './QuestEmblem';
 import { QuestColorPicker } from './QuestColorPicker';
@@ -378,7 +378,6 @@ function TaskForm({ ui, preset, taskId, routineId }: { ui: Ui; preset?: { questI
       ui.close();
       return;
     }
-    const letters = inboxOf(ui.store.state).length;
     const starred = ui.store.act((st, now) => star(st, addTask(st, now, patch)));
     if (!starred) {
       ui.toast(MAIN_FULL);
@@ -387,7 +386,6 @@ function TaskForm({ ui, preset, taskId, routineId }: { ui: Ui; preset?: { questI
     }
     const where = v.period && !v.day ? ` · ${periodName(v.period, s.day).toLowerCase()}` : v.day && v.day > s.day ? ` · ${formatDue(v.day, s.day, ui.dateFormat)}` : '';
     ui.toast(willBeLetter ? 'Письмо у вестника: разберёшь в сборе отряда' : `${CLASS_NAME[CLASS_BY_LEVEL[v.lvl]]} в отряде${where}`);
-    if (willBeLetter) expectLetter(letters);
     ui.close();
   };
 
@@ -1059,12 +1057,10 @@ function WelcomeSheet({ ui }: { ui: Ui }) {
 /** Отпустить задачу; несколько секунд её можно вернуть одной кнопкой, потом из Алхимии. */
 function releaseWithUndo(ui: Ui, id: string, text: string): void {
   const xp = ui.store.act((st, now) => release(st, now, id));
-  letGo(id);
   ui.toast(xp ? `${text}: +${xp} опыта` : text, {
     label: 'Вернуть',
     run: () => {
       ui.store.act((st) => unrelease(st, id));
-      comeBack(id);
     },
   });
 }
@@ -1179,7 +1175,6 @@ function Letter({ ui, t, quests }: { ui: Ui; t: Task; quests: State['quests'] })
               updateTask(st, t.id, { questId });
               planTask(st, t.id, st.day);
             });
-            expectJoin(t.id);
           }}
         >
           На сегодня
@@ -1222,7 +1217,6 @@ function SummarySheet({ ui }: { ui: Ui }) {
               ui.store.act((st, now) => endDay(st, now, ids));
               ui.close();
               ui.go('camp');
-              bedtime(ids);
             }}
           >
             <GIcon name="zzz" size={17} />

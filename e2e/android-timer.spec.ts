@@ -16,7 +16,7 @@ test('название и время задачи получает только 
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-timer', '{"status":"clear"}');
   const day = page.getByRole('region', { name: 'Задачи дня' });
-  await day.getByRole('button', { name: 'Позвать к огню' }).click();
+  await day.getByRole('button', { name: 'Начать задачу' }).click();
   await expect(body).toHaveAttribute('data-timer', /"status":"running","title":"Разобрать почту"/);
   await day.getByRole('button', { name: 'Пауза' }).click();
   await expect(body).toHaveAttribute('data-timer', /"status":"paused"/);

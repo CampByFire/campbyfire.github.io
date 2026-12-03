@@ -176,7 +176,7 @@ test('событие и задача на завтра: шкала дня, пл�
   await setTime(page, at(9, 0, 24));
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'События сегодня' }) })).toContainText('Стоматолог');
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'К костру сегодня' }) })).toContainText('Купить торт');
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await page.getByRole('button', { name: 'Календарь: сегодня в 10:00 Стоматолог' }).click();
   await expect(tab(page, 'План')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Сегодня · 2 события и 1 задача')).toBeVisible();

@@ -12,7 +12,7 @@ test('токен перестал работать: в лагере значок
   expect(gh.content).not.toBeNull();
 
   await addTask(page, 'Отчёт', { quest: 'Работа' });
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await expect(badge(page)).toHaveCount(0);
 
   gh.mode = 'expired';
@@ -37,7 +37,7 @@ test('без связи больше часа значок мягче: игра 
   await connectGitHub(page);
   gh.mode = 'down';
   await addTask(page, 'Отчёт', { quest: 'Работа' });
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await page.clock.runFor(6000);
   // Сразу без связи значка нет: сеть часто пропадает ненадолго.
   await expect(badge(page)).toHaveCount(0);

@@ -31,7 +31,7 @@ test('привычка: счёт недели, бонус за цель и бе�
   await expect(card).toContainText('0 из 2 на этой неделе');
   expect(await axe(page), 'Лист привычки').toEqual([]);
   await card.getByRole('button', { name: 'Готово' }).click();
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await expect(page.locator('.card-done')).toContainText('+25 золота');
   await expect(page.locator('.card-done')).not.toContainText('привычка недели');
 
@@ -44,7 +44,7 @@ test('привычка: счёт недели, бонус за цель и бе�
   await expect(today.getByRole('button', { name: /^Зарядка/ })).toContainText('1/2');
   await today.getByRole('button', { name: /^Зарядка/ }).click();
   await sheet(page, 'Разбойник').getByRole('button', { name: 'Готово' }).click();
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await expect(page.locator('.card-done')).toContainText('привычка недели: 2 из 2, +50 золота');
 
   // На вкладке «Неделя» привычка со счётом и днями.
@@ -98,7 +98,7 @@ test('главное на неделе: звезда, условие побед�
 
   // Главное у огня показывает условие победы, «Готово» приносит бонус.
   await page.locator('.prow', { hasText: 'Запустить оплату' }).getByRole('button', { name: 'К костру сегодня: Запустить оплату' }).click();
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await page.getByRole('button', { name: /Запустить оплату/ }).first().click();
   const task = sheet(page, 'Разбойник');
   await expect(task).toContainText('Главное на этой неделе');

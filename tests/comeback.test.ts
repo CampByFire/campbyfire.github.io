@@ -74,13 +74,12 @@ describe('спокойная нежить', () => {
     expect(s.hero.xp).toBe(5);
   });
 
-  it('лишняя нежить уходит в туман без счёта', () => {
+  it('в журнал попадают все просроченные дела', () => {
     const { s, work } = fresh();
     for (let i = 0; i < 5; i++) addTask(s, at(8), { title: `Н${i}`, questId: work, due: '2026-10-20' });
     const v = campView(s, at(9));
-    expect(v.road).toHaveLength(3);
-    expect(v.extraRoad).toBe(2);
-    expect(new Set(v.road.map((r) => r.rank))).toEqual(new Set(['minion']));
+    expect(v.undead).toHaveLength(5);
+    for (const t of v.undead) expect(v.tones.get(t.id)).toBe('undead');
   });
 });
 

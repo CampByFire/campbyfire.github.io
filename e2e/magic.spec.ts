@@ -61,7 +61,7 @@ test('заклинания не держат кнопки: следующее н
   const day = page.getByRole('region', { name: 'Задачи дня' });
 
   // Каждое нажатие сразу за предыдущим, пока прежнее заклинание ещё идёт.
-  await tapNow(day.getByRole('button', { name: 'Позвать к огню' }));
+  await tapNow(day.getByRole('button', { name: 'Начать задачу' }));
   await tapNow(day.getByRole('button', { name: 'Готово' }));
   await expect(day.getByRole('heading', { name: 'Сделано!' })).toBeVisible();
   await expect(page.locator('.topbar')).toContainText('Золото: 50');
@@ -73,7 +73,8 @@ test('заклинания не держат кнопки: следующее н
   await expectNumbersSettled(page);
 
   // Другая сфера: смена стоит маны, и на привал можно уйти, не дожидаясь, пока она досчитается.
-  await day.getByRole('button', { name: /Купить продукты/ }).first().click();
+  await day.locator('.task-tag').filter({ hasText: 'Купить продукты' }).click();
+  await page.locator('.sample-title').click();
   await page.getByRole('dialog').filter({ hasText: 'Купить продукты' }).getByRole('button', { name: /^К огню/ }).click();
   await expect(toast(page)).toHaveText('Смена сферы: −5 маны');
   await tapNow(day.getByRole('button', { name: 'Привал' }));
@@ -95,7 +96,7 @@ test('новый уровень: чудо проходит само, а уров
   await reloadWithXp(page, 290);
   await page.getByRole('button', { name: /Разжечь костёр/ }).click();
   const day = page.getByRole('region', { name: 'Задачи дня' });
-  await day.getByRole('button', { name: 'Позвать к огню' }).click();
+  await day.getByRole('button', { name: 'Начать задачу' }).click();
   await day.getByRole('button', { name: 'Готово' }).click();
 
   // Вся магия рисует знак Света с надписью, Спокойная показывает табличку.
@@ -143,8 +144,7 @@ test('сила магии выбирается в Настройках и пом
 
 /** Заклинание прошло и убрало за собой: временных классов, призраков и спрятанных чисел не осталось. */
 async function expectCleanedUp(page: Page) {
-  await expect(page.locator('.scene.is-unlit, .num.is-dim')).toHaveCount(0, { timeout: 6000 });
-  await expect(page.locator('.fx-layer > *, .scene-fx > *, .fig-ghost')).toHaveCount(0, { timeout: 6000 });
+  await expect(page.locator('.fx-layer > *')).toHaveCount(0, { timeout: 6000 });
   await expectNumbersSettled(page);
 }
 
@@ -174,20 +174,22 @@ test('день от разжигания до отбоя: заклинания �
   await page.getByRole('button', { name: /^Письма у вестника/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'На сегодня' }).first().click();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: /у костра: Письмо от бабушки/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Письмо от бабушки/ })).toBeVisible();
   await expectCleanedUp(page);
 
   // Отпустить и сразу «Вернуть» посреди заклинания: спутник снова у костра.
-  await page.getByRole('button', { name: /у костра: Купить продукты/ }).click();
+  await page.getByRole('button', { name: /^Купить продукты/ }).click();
+  await page.locator('.sample-title').click();
   await page.getByRole('dialog').filter({ hasText: 'Купить продукты' }).getByRole('button', { name: 'Отпустить' }).click();
   await tapNow(page.locator('.toast-btn'));
-  await expect(page.getByRole('button', { name: /у костра: Купить продукты/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Купить продукты/ })).toBeVisible();
   await expectCleanedUp(page);
 
   // Смена сферы у огня тратит ману: к вечеру будет что долить.
   const day = page.getByRole('region', { name: 'Задачи дня' });
-  await day.getByRole('button', { name: 'Позвать к огню' }).click();
-  await page.getByRole('button', { name: /у костра: Купить продукты/ }).click();
+  await page.locator('.task-tag').filter({ hasText: 'Сдать отчёт' }).click();
+  await day.getByRole('button', { name: 'Начать задачу' }).click();
+  await page.getByRole('button', { name: /^Купить продукты/ }).click();
   await page.getByRole('dialog').filter({ hasText: 'Купить продукты' }).getByRole('button', { name: /^К огню/ }).click();
   await expect(toast(page)).toHaveText('Смена сферы: −5 маны');
   await day.getByRole('button', { name: 'Готово' }).click();
@@ -222,7 +224,7 @@ test('проект выполнен: знамя улетает в зал тро�
   await addTask(page, 'Сдать отчёт', { quest: 'Сертификат' });
   await page.getByRole('button', { name: /Разжечь костёр/ }).click();
   const day = page.getByRole('region', { name: 'Задачи дня' });
-  await day.getByRole('button', { name: 'Позвать к огню' }).click();
+  await day.getByRole('button', { name: 'Начать задачу' }).click();
   await day.getByRole('button', { name: 'Готово' }).click();
   await tab(page, 'Алхимия').click();
   await page.locator('.sphere-card').first().click();
