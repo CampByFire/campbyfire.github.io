@@ -2,54 +2,51 @@ import { useId } from 'preact/hooks';
 import { BREW_CAPACITY } from '../game/rules';
 import type { QuestIcon } from '../game/words';
 
-/** Грани сосуда и отвар рисуются отдельно: уровень виден даже без цвета. */
 export function Cauldron({ color, portions, icon }: { color: string; portions: number; icon?: QuestIcon | null }) {
-  const clip = useId();
-  const level = 94 - 63 * portions / BREW_CAPACITY;
-  const glass = 'M40 26 L108 26 125 51 128 70 119 88 104 99 45 99 30 88 21 68 24 51Z';
+  const metal = useId();
+  const liquid = useId();
+  const fraction = portions / BREW_CAPACITY;
+  const height = 60 * fraction;
+  const angle = fraction * 3 - 2.5;
   return (
-    <svg class="cauldron" viewBox="0 -14 164 133" aria-hidden="true">
-      <defs><clipPath id={clip}><path d={glass} /></clipPath></defs>
-      <ellipse class="brew-glow" cx="75" cy="112" rx="23" ry="5" fill="#f08c31" opacity=".28" />
-      <path fill="#a34d29" d="M55 114l6-5 7 2 6-4 8 2 7 1 6 4z" />
-      <g class="brew-fire">
-        <path fill="#f78b35" d="M61 111q-3-4 3-8 0 3 4 5-1-4 3-7l4-2q0 5 5 7 2-1 2-3 7 4 6 8z" />
-        <path fill="#ffd169" d="M69 111q-2-3 2-5 0 2 2 2 2-2 2-4 5 3 5 7z" />
+    <svg class="cauldron" aria-hidden="true" viewBox="4 4 130 165">
+      <defs>
+        <linearGradient id={metal} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#1A1612" />
+          <stop offset="45%" stop-color="#4A3F33" />
+          <stop offset="100%" stop-color="#14110E" />
+        </linearGradient>
+        <linearGradient id={liquid} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color={color}/>
+          <stop offset="100%" stop-color={color} stop-opacity=".55" />
+        </linearGradient>
+      </defs>
+
+      <path d="M104 44 H119 V33" fill="none" stroke="#964B2E" stroke-width="4.5" />
+      <circle cx="119" cy="24" r="10.5" fill="#F4E8CE" stroke="#D4A552" stroke-width="2.5" />
+      <line x1="119" y1="24" x2={119 + Math.cos(angle) * 6.5} y2={24 + Math.sin(angle) * 6.5} stroke="#8C2D19" stroke-width="2" stroke-linecap="round" />
+      <path d="M26 32 H104 L109 43 C115 70, 111 106, 88 118 H42 C19 106, 15 70, 21 43 Z" fill={`url(#${metal})`} stroke="#0D0B09" stroke-width="1.6" />
+      <path d="M21 44 H109 V52 H21 Z" fill="#964B2E" stroke="#3B170B" stroke-width="1" />
+      <circle cx="29" cy="48" r="1.5" fill="#F7DF9E" />
+      <circle cx="101" cy="48" r="1.5" fill="#F7DF9E" />
+      <rect x="22" y="27" width="86" height="7" rx="3" fill="#C89D54" stroke="#4A3210" stroke-width="1.2" />
+      <rect x="44" y="42" width="42" height="64" rx="8" fill="#0D0B09" stroke="#D4A552" stroke-width="2.2" />
+      <rect class="brew-level" x="46" y={104 - height} width="38" height={height} rx="6" fill={`url(#${liquid})`} opacity="0.92" />
+      <g stroke="rgba(255,255,255,0.5)" stroke-width="1">
+        <line x1="76" y1="52" x2="83" y2="52" />
+        <line x1="78" y1="64" x2="83" y2="64" />
+        <line x1="76" y1="76" x2="83" y2="76" />
+        <line x1="78" y1="88" x2="83" y2="88" />
       </g>
-      <path fill="#676056" d="M40 93h12l-5 12H35z M99 93h12l6 12h-13z" />
-      <path d={glass} fill="#564f47" stroke="#82786a" stroke-width="2" />
-      <g clip-path={`url(#${clip})`}>
-        <path d="M43 28h61l15 26-6 33-12 10H46L32 82l-5-28z" fill="#39332e" />
-        {portions > 0 && <g fill={color}>
-          <rect x="18" y={level} width="114" height="90" />
-          <ellipse cx="75" cy={level} rx="55" ry="5" />
-          <ellipse cx="75" cy={level} rx="55" ry="5" fill="white" opacity=".22" />
-          <g transform={`translate(0 ${level})`} style={{ '--brew-depth': `${Math.min(19, (99 - level) * .55)}px` }}>
-            <g class="brew-boil">
-              <circle class="brew-bubble" cx="57" cy="0" r="2.8" fill="#fff6de" opacity=".45" />
-              <ellipse class="brew-ripple" cx="57" cy="0" rx="8" ry="2.4" fill="none" stroke="#fff6de" opacity=".22" />
-            </g>
-            <g class="brew-boil">
-              <circle class="brew-bubble" cx="86" cy="1" r="2.2" fill="#fff6de" opacity=".4" />
-              <ellipse class="brew-ripple" cx="86" cy="1" rx="6" ry="1.8" fill="none" stroke="#fff6de" opacity=".18" />
-            </g>
-          </g>
-        </g>}
-        <path d="M40 27l6 3-13 27 2 28-12-17 1-17z" fill="#fff" opacity=".20" />
-        <path d="M106 29l18 23 3 18-9 18-15 11 11-28z" fill="#120f0c" opacity=".24" />
+      <circle cx="65" cy="74" r="15" fill="#161310" stroke="#E5BE6B" stroke-width="2" />
+      <g transform="translate(55, 64)">
+        {icon && <svg width="20" height="20" viewBox="0 0 64 64"><use href={`#${icon}`} /></svg>}
       </g>
-      <path fill="#51493f" d="M30 18l13-8h61l15 8-3 12-13 5H44l-12-6z" />
-      <path fill="#81796e" d="M30 18l13-8h61l15 8-14 8H43z" />
-      <path fill="#28231f" d="M37 18l10-5h54l11 5-10 4H47z" />
-      {portions > 0 && <path class="brew-steam" d="M75 17c8-6-11-7-8-14 2-4 11-4 10-12"
-        fill="none" stroke="#f0d5b3" stroke-width="3" stroke-linecap="round" opacity=".27" />}
-      {icon && <g>
-        <path d="M114 19q7-5 7 2l-1 3 8 9-2 3" fill="none" stroke="#c59a54" stroke-width="2.6" />
-        <circle cx="130" cy="48" r="16" fill="#30271d" stroke="#d3ab68" stroke-width="2" />
-        <svg x="119" y="37" width="22" height="22" viewBox="0 0 64 64">
-          <use href={`#${icon}`} />
-        </svg>
-      </g>}
+      <path d="M36 117 L25 158 M94 117 L105 158 M65 118 V158" stroke="#964B2E" stroke-width="5.5" stroke-linecap="round" />
+      <rect x="17" y="156" width="96" height="6" rx="2" fill="#5E4216" />
+      <rect x="53" y="143" width="24" height="13" rx="2" fill="#261F18" stroke="#D4A552" stroke-width="1.2" />
+      <path d="M65 120 C56 130, 56 141, 65 144 C74 141, 74 130, 65 120 Z" fill="#FF8F00" class="brew-fire" />
+      <path d="M65 127 C60 133, 60 139, 65 141 C70 139, 70 133, 65 127 Z" fill="#FFF59D" class="brew-fire" />
     </svg>
   );
 }

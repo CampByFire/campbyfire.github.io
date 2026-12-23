@@ -50,8 +50,6 @@ export const RATE_FIRST_AFTER_DAYS = 3;
 /** Заметка «Как улучшить» у сферы не длиннее стольких знаков. */
 export const IMPROVE_MAX = 4000;
 
-export const SEATS = 6;
-export const ROAD_SPOTS = 3;
 
 /** Начало календарного дня по местному времени устройства. */
 export const DAY_STARTS_AT_HOUR = 0;

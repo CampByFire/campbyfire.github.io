@@ -3,11 +3,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addTask, at, openGame, sheet, tab } from './helpers';
 
-const camp = (page: Page) => page.getByRole('heading', { level: 1, name: 'Лагерь' });
+const camp = (page: Page) => page.getByRole('heading', { level: 1, name: 'Мастерская' });
 const plan = (page: Page) => page.getByRole('heading', { level: 1, name: 'Сбор отряда' });
 const inCamp = async (page: Page) => {
   await expect(camp(page)).toBeAttached();
-  await expect(tab(page, 'Лагерь')).toHaveAttribute('aria-current', 'page');
+  await expect(tab(page, 'Мастерская')).toHaveAttribute('aria-current', 'page');
 };
 
 test('«Назад» закрывает открытое, а не приложение', async ({ page }) => {
@@ -47,7 +47,7 @@ test('«Назад» закрывает открытое, а не приложе
   await sheet(page, 'Новая задача').getByRole('button', { name: 'Закрыть' }).click();
   await expect(sheet(page, 'Новая задача')).toBeHidden();
   await tab(page, 'Летопись').click();
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await inCamp(page);
   await page.goBack();
   await expect(page).toHaveURL('about:blank');

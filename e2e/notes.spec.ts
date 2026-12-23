@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe, connectGitHub, expectNoSideScroll, fakeGitHub, openGame, openSettings, sheet, tab, toast } from './helpers';
 
-const inCamp = (page: Page) => expect(tab(page, 'Лагерь')).toHaveAttribute('aria-current', 'page');
+const inCamp = (page: Page) => expect(tab(page, 'Мастерская')).toHaveAttribute('aria-current', 'page');
 
 test('мысль из лагеря: первый раз заводит раздел «Идеи», запись видна в Летописи', async ({ page }) => {
   await openGame(page);
@@ -18,7 +18,7 @@ test('мысль из лагеря: первый раз заводит разд�
   await expect(toast(page)).toHaveText('Записал, не потеряется');
   await inCamp(page);
 
-  await expect(page.locator('.camp-book').getByRole('button', { name: 'Летопись' })).toHaveCount(0);
+  await expect(page.locator('.bench-tools').getByRole('button', { name: 'Летопись' })).toHaveCount(0);
   await tab(page, 'Летопись').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Летопись' })).toBeVisible();
   await expect(page.getByText('Заметки пока только в этом браузере')).toBeVisible();
@@ -141,7 +141,7 @@ test('дневник: записи за день в одном файле diary/
   await expectNoSideScroll(page);
 
   // Из лагеря: выбираю «Дневник», и в следующий раз он уже выбран.
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await page.getByRole('button', { name: 'Записать мысль' }).click();
   const form = sheet(page, 'Записать мысль');
   await form.getByRole('radio', { name: 'Дневник' }).click();
@@ -177,7 +177,7 @@ test('дневник: у записи есть название, оно видн
   await expect.poll(() => gh.notes.get('diary/2026/2026-10-23.md')?.text).toMatch(/^## 09:0\d Утренняя прогулка\n\nУтром прошёлся пешком\.\n$/);
 
   // Быстрая мысль: поле названия появляется, только когда выбран дневник.
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await page.getByRole('button', { name: 'Записать мысль' }).click();
   const form = sheet(page, 'Записать мысль');
   await form.getByRole('radio', { name: 'Дневник' }).click();

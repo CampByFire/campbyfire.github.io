@@ -66,9 +66,6 @@ export interface Ui {
   toast(text: string, action?: ToastAction): void;
   cheer: Cheer | null;
   setCheer(c: Cheer | null): void;
-  /** Шторка задач дня в Лагере развёрнута. Свернуть её можно и кнопкой «Назад». */
-  shade: boolean;
-  setShade(up: boolean): void;
   /** Поверх экрана лист или знакомство: экран под ними недоступен. */
   covered: boolean;
   showIntro(): void;
@@ -95,7 +92,7 @@ function needIntro(store: Store): boolean {
 const CHEER_MS = 6_000;
 /** Столько лист уезжает вниз после закрытия, потом его нет. */
 const SHEET_OUT_MS = 200;
-/** Минимальная ширина, на которой помещаются поляна и список задач рядом. */
+/** Минимальная ширина, на которой помещаются прибор и журнал задач рядом. */
 const WIDE_WINDOW = '(min-width: 620px)';
 
 /** Сила магии: выбранная в Настройках или по настройке системы «Уменьшить движение». */
@@ -129,7 +126,6 @@ export function App({ store, sync, notes }: { store: Store; sync: Sync; notes: N
   const [motion, setMotionState] = useState<Motion>(() => motionOf(store.now()));
   const [dateFormat, setDateFormat] = useState<DateFormat>(() => loadLocal(store.now()).dateFormat === 'mdy' ? 'mdy' : 'dmy');
   const [clockFormat, setClockFormat] = useState<ClockFormat>(() => loadLocal(store.now()).clockFormat === '12h' ? '12h' : '24h');
-  const [shade, setShade] = useState(false);
   const [wide, setWide] = useState(() => window.matchMedia(WIDE_WINDOW).matches);
   useLayoutEffect(() => {
     const media = window.matchMedia(WIDE_WINDOW);
@@ -138,10 +134,6 @@ export function App({ store, sync, notes }: { store: Store; sync: Sync; notes: N
     update();
     return () => media.removeEventListener('change', update);
   }, []);
-  // Шторка нужна только в узком Лагере и сворачивается при уходе с него.
-  useEffect(() => {
-    if (screen !== 'camp' || wide) setShade(false);
-  }, [screen, wide]);
   const main = useRef<HTMLElement>(null);
   const shownScreen = useRef(screen);
 
@@ -339,8 +331,6 @@ export function App({ store, sync, notes }: { store: Store; sync: Sync; notes: N
     },
     close: closeSheet,
     toast: (text, action) => setToast({ text, id: Date.now(), action }),
-    shade: screen === 'camp' && shade,
-    setShade,
     cheer: liveCheer,
     setCheer: (c) => setCheerState(c ? { ...c, until: store.now() + CHEER_MS } : null),
     covered,
@@ -373,14 +363,12 @@ export function App({ store, sync, notes }: { store: Store; sync: Sync; notes: N
     });
   };
 
-  // «Назад» на телефоне закрывает знакомство или лист, сворачивает шторку задач дня, из папки Летописи ведёт в папку выше, из раздела к списку разделов,
+  // «Назад» на телефоне закрывает знакомство или лист, из папки Летописи ведёт в папку выше, из раздела к списку разделов,
   // из шкалы дня в Календаре к месяцу, с других разделов в Лагерь, и только из Лагеря без открытых листов выходит из приложения.
   const inSection = (screen === 'notes' && section !== null) || (screen === 'calendar' && calDay !== null) || (screen === 'settings' && settingsPart !== null);
-  const shadeUp = screen === 'camp' && shade && !wide;
-  useBackButton((covered ? 1 : 0) + (screen !== 'camp' ? 1 : 0) + (inSection ? 1 : 0) + (shadeUp ? 1 : 0), () => {
+  useBackButton((covered ? 1 : 0) + (screen !== 'camp' ? 1 : 0) + (inSection ? 1 : 0), () => {
     if (intro) closeIntro();
     else if (sheetShown.current) (sheetBack() ?? closeSheet)();
-    else if (shadeUp) setShade(false);
     else if (inSection && screen === 'calendar') ui.openDay(null);
     else if (inSection && screen === 'settings') ui.openSettings(null);
     else if (inSection) ui.openSection(upPlace(section ?? ''));
@@ -390,7 +378,7 @@ export function App({ store, sync, notes }: { store: Store; sync: Sync; notes: N
     <div class={`app${wide ? ' is-wide' : ''}`}>
       <QuestIconSprite />
       <main class="screen" data-screen={screen} inert={covered} ref={main}>
-        {screen === 'camp' && <Camp ui={ui} side={wide} />}
+        {screen === 'camp' && <Camp ui={ui} />}
         {(screen === 'plan' || screen === 'calendar') && <PlanScreen ui={ui} screen={screen} />}
         {screen === 'realm' && <Realm ui={ui} />}
         {screen === 'notes' && <NotesScreen ui={ui} />}

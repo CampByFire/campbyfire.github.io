@@ -34,7 +34,7 @@ test('axe не находит нарушений на экранах и в ли�
   await page.getByRole('button', { name: /Разжечь костёр/ }).click();
   expect(await axe(page), 'Лагерь').toEqual([]);
   const day = page.getByRole('region', { name: 'Задачи дня' });
-  await day.getByRole('button', { name: 'Позвать к огню' }).click();
+  await day.getByRole('button', { name: 'Начать задачу' }).click();
   expect(await axe(page), 'Сейчас у огня').toEqual([]);
   await day.getByRole('button', { name: /изменить длительность/ }).click();
   await expect(sheet(page, 'Сколько займёт')).toBeVisible();
@@ -73,7 +73,7 @@ test('выбор уровня раскрывается с клавиатуры �
   await openGame(page);
   await addTask(page, 'Проверить отчёт', { size: '1 ч' });
   await page.getByRole('button', { name: /Разжечь костёр/ }).click();
-  await page.locator('.figure-hit').first().click();
+  await page.locator('.sample-title').click();
   const card = page.getByRole('dialog');
   await expect(card.getByRole('radiogroup', { name: 'Уровень при сдаче' })).toHaveCount(0);
   const toggle = card.locator('.level-details > summary');
@@ -316,7 +316,7 @@ test('иконка проекта выбирается с клавиатуры �
   await addTask(page, 'Посадить дерево', { quest: 'Сад' });
   await tab(page, 'План').click();
   await page.getByRole('button', { name: /Разжечь костёр/ }).click();
-  const badge = page.getByRole('button', { name: /1\..*у костра: Посадить дерево/ });
+  const badge = page.locator('.task-tag').filter({ hasText: 'Посадить дерево' });
   const renderedIcon = (icon: Locator) => icon.evaluate((el: SVGUseElement) => el.getBBox().width);
   await expect(badge.locator('use')).toHaveAttribute('href', '#leika');
   expect(await renderedIcon(badge.locator('use'))).toBeGreaterThan(0);
@@ -326,10 +326,11 @@ test('иконка проекта выбирается с клавиатуры �
   const brewIcon = page.locator('.sphere-card').first().locator('use');
   await expect(brewIcon).toHaveAttribute('href', '#nakovalnya');
   expect(await renderedIcon(brewIcon)).toBeGreaterThan(0);
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   expect(await renderedIcon(badge.locator('use'))).toBeGreaterThan(0);
   expect(await sprite!.evaluate(el => el.isConnected)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('lager.png') });
   await badge.click();
+  await page.locator('.sample-title').click();
   await expect(page.getByRole('dialog')).toContainText('Посадить дерево');
 });

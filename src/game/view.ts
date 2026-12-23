@@ -1,34 +1,11 @@
 // Что показывает экран дня: чистая функция «состояние → лагерь».
 import { questHex } from './color';
-import { ROAD_SPOTS, SEATS, undeadRank, type UndeadRank } from './rules';
-import { findQuest, sphereOf, inboxOf, isUndead, kindOf, planOf, daysOverdue, undeadOf } from './state';
-import { addDays, isMainFor, lightOf, shiftAt, type Light, type Shift } from './time';
+import { findQuest, sphereOf, inboxOf, isUndead, kindOf, planOf, undeadOf } from './state';
+import { isMainFor, lightOf, shiftAt, type Light, type Shift } from './time';
 import type { State, Task } from './types';
-import { CLASS_BY_LEVEL, QUEST_ICON_NAME, type QuestIcon, type ClassId } from './words';
+import { QUEST_ICON_NAME, type QuestIcon } from './words';
 
 export type Tone = 'today' | 'evening' | 'undead' | 'current';
-export type Pose = 'sit' | 'work' | 'cheer' | 'lie';
-
-/** Сколько обликов у каждого класса: снаряжение и головной убор разные, класс тот же. */
-export const LOOKS = 5;
-
-export interface SeatFigure {
-  seat: number;
-  task: Task;
-  cls: ClassId;
-  /** Облик героя, 0…LOOKS-1: свой у каждой задачи и не меняется, пока задача жива. */
-  look: number;
-  pose: Pose;
-  tone: Tone;
-}
-
-export interface RoadFigure {
-  spot: number;
-  task: Task;
-  rank: UndeadRank;
-  days: number;
-}
-
 export interface CampView {
   shift: Shift;
   light: Light;
@@ -42,7 +19,7 @@ export interface CampView {
   idle: boolean;
   numbers: Map<string, number>;
   tones: Map<string, Tone>;
-  /** Цвет знамени похода у задач с номером: в него красится номер над спутником и в списках. У задачи без похода номер прежний, золотой. */
+  /** Цвет знамени похода у задач с номером: в него красится номер бирки. У задачи без похода номер прежний, золотой. */
   icons: Map<string, QuestIcon>;
   colors: Map<string, string>;
   /** Открытые задачи дня без текущей, в порядке плана. */
@@ -50,51 +27,13 @@ export interface CampView {
   /** Задачи на вечер, пока идёт рабочий день. */
   later: Task[];
   doneToday: number;
-  /** Сделанные сегодня задачи в порядке плана: их показывает развёрнутая шторка по нажатию на «N сделано». */
+  /** Сделанные сегодня задачи в порядке плана: их показывает журнал по нажатию на «N сделано». */
   done: Task[];
   undead: Task[];
   inbox: number;
-  ring: { task: Task; cls: ClassId; look: number; pose: Pose } | null;
-  seats: SeatFigure[];
-  extraSeated: number;
-  road: RoadFigure[];
-  extraRoad: number;
 }
 
-function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-/** Облик героя задачи: считается из её номера в сохранении, поэтому одинаков на всех устройствах. */
-export function lookOf(taskId: string): number {
-  return hash(`look:${taskId}`) % LOOKS;
-}
-
-/** Место у костра: своё по задаче, занятое уступает следующему. Спутник не прыгает между тиками. */
-export function assignSeats(tasks: Task[], count = SEATS): { seats: Map<string, number>; extra: number } {
-  const taken = new Array<boolean>(count).fill(false);
-  const seats = new Map<string, number>();
-  let extra = 0;
-  const byAge = [...tasks].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
-  for (const t of byAge) {
-    if (seats.size >= count) {
-      extra++;
-      continue;
-    }
-    let i = hash(t.id) % count;
-    while (taken[i]) i = (i + 1) % count;
-    taken[i] = true;
-    seats.set(t.id, i);
-  }
-  return { seats, extra };
-}
-
-export function campView(s: State, now: number, cheerTaskId: string | null = null): CampView {
+export function campView(s: State, now: number): CampView {
   const shift = shiftAt(now, s.settings);
   const asleep = s.closedDay === s.day;
   const light = asleep ? 'night' : lightOf(shift, now, s.settings);
@@ -132,38 +71,13 @@ export function campView(s: State, now: number, cheerTaskId: string | null = nul
   const done = plan.filter((t) => t.status === 'done');
   const onBreak = s.breakSince !== null;
   const running = !!(s.current && s.current.runningSince !== null);
-  const sleepy = asleep || light === 'night';
-
-  const cheer = cheerTaskId ? plan.find((t) => t.id === cheerTaskId) ?? null : null;
-  let ring: CampView['ring'] = null;
-  if (cheer) ring = { task: cheer, cls: CLASS_BY_LEVEL[cheer.level], look: lookOf(cheer.id), pose: 'cheer' };
-  else if (cur && !asleep) ring = { task: cur, cls: CLASS_BY_LEVEL[cur.level], look: lookOf(cur.id), pose: running ? 'work' : 'sit' };
-
-  // После отбоя у костра спят те, кого оставили на завтра.
-  const tomorrow = addDays(s.day, 1);
-  const seated = asleep
-    ? s.tasks.filter((t) => t.status === 'open' && t.day === tomorrow).sort((a, b) => a.order - b.order)
-    : [...main, ...later].filter((t) => !isUndead(t, s.day));
-  for (const t of [...plan, ...undead, ...(asleep ? seated : [])]) {
+  for (const t of [...plan, ...undead]) {
     const q = findQuest(s, t.questId);
     if (!q) continue;
     colors.set(t.id, questHex(q.color));
     const icon = !q.sphere && q.icon === undefined ? sphereOf(s, q.id)?.icon : q.icon;
     if (icon && Object.prototype.hasOwnProperty.call(QUEST_ICON_NAME, icon)) icons.set(t.id, icon);
   }
-  const { seats: seatMap, extra } = assignSeats(seated);
-  const seats: SeatFigure[] = [];
-  for (const t of seated) {
-    const seat = seatMap.get(t.id);
-    if (seat === undefined) continue;
-    seats.push({ seat, task: t, cls: CLASS_BY_LEVEL[t.level], look: lookOf(t.id), pose: sleepy ? 'lie' : 'sit', tone: tones.get(t.id) ?? 'today' });
-  }
-
-  const road = undead.slice(0, ROAD_SPOTS).map((t, spot) => {
-    const days = daysOverdue(t, s.day);
-    return { spot, task: t, rank: undeadRank(days), days };
-  });
-
   return {
     shift,
     light,
@@ -183,10 +97,5 @@ export function campView(s: State, now: number, cheerTaskId: string | null = nul
     done,
     undead,
     inbox: inboxOf(s).length,
-    ring,
-    seats,
-    extraSeated: extra,
-    road,
-    extraRoad: Math.max(0, undead.length - ROAD_SPOTS),
   };
 }

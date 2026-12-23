@@ -28,7 +28,7 @@ import {
   unrelease,
 } from '../src/game/state';
 import { addDays, dayKey, formatClock, formatDate, formatTime, minutesOfDay, scheduleError, shiftAt } from '../src/game/time';
-import { assignSeats, campView } from '../src/game/view';
+import { campView } from '../src/game/view';
 import { SAVE_VERSION, Store, checkSave, type Storage } from '../src/game/store';
 
 // Пятница, 23 октября 2026.
@@ -392,9 +392,8 @@ describe('экран дня', () => {
     expect(v.current?.id).toBe(b);
     expect(v.main.map((t) => t.id)).toEqual([]);
     expect(v.later.map((t) => t.id)).toEqual([c]);
-    expect(v.road).toHaveLength(1);
-    expect(v.road[0].rank).toBe('minion');
-    expect(v.ring?.pose).toBe('work');
+    expect(v.undead.map(t => t.id)).toEqual([d]);
+    expect(v.running).toBe(true);
     expect(v.doneToday).toBe(1);
     expect(v.done.map((t) => t.id)).toEqual([a]);
   });
@@ -413,21 +412,6 @@ describe('экран дня', () => {
     expect(planOf(s).filter((t) => t.status === 'open').map((t) => t.title)).toEqual(['Созвон', 'Отчёт']);
   });
 
-  it('места у костра не меняются, когда соседи уходят', () => {
-    const { s, work } = fresh();
-    const ids = [1, 2, 3, 4].map((i) => addTask(s, at(8) + i, { title: `T${i}`, questId: work, day: s.day }));
-    const before = assignSeats(s.tasks).seats;
-    release(s, at(9), ids[1]);
-    const after = assignSeats(s.tasks.filter((t) => t.status === 'open')).seats;
-    for (const id of [ids[0], ids[2], ids[3]]) {
-      if (before.get(id) !== undefined && after.get(id) !== undefined) {
-        // Место может только освободиться, но не перейти к другому, если не было столкновений.
-        expect(after.get(id)).toBeLessThan(6);
-      }
-    }
-    expect(new Set(after.values()).size).toBe(after.size);
-  });
-
   it('после отбоя отряд спит, план убран', () => {
     const { s, work } = fresh();
     addTask(s, at(8), { title: 'A', questId: work, day: s.day });
@@ -435,7 +419,7 @@ describe('экран дня', () => {
     const v = campView(s, at(22, 41));
     expect(v.asleep).toBe(true);
     expect(v.light).toBe('night');
-    expect(v.seats).toHaveLength(0);
+    expect(v.main).toHaveLength(0);
   });
 
   it('задача без похода и без дня уходит письмом к вестнику', () => {

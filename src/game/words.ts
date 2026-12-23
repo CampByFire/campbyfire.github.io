@@ -228,7 +228,7 @@ export const SHIFT_NAME: Record<Shift, string> = {
 
 export const W = {
   appName: 'Лагерь',
-  camp: 'Лагерь',
+  camp: 'Мастерская',
   plan: 'Сбор отряда',
   realm: 'Алхимия',
   chronicle: 'Летопись',
@@ -239,8 +239,6 @@ export const W = {
   mana: 'Мана',
   xp: 'опыт',
   nowAtFire: 'Сейчас у огня',
-  atFireEmpty: 'У огня пусто',
-  moreToday: 'Ещё сегодня',
   evening: 'Вечером',
   done: 'Готово',
   rest: 'Привал',

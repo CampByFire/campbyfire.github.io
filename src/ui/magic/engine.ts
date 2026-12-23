@@ -103,13 +103,6 @@ export function cast(fn: (s: Spell) => void | Promise<void>, o: { chain?: boolea
   }
 }
 
-/** Запустить часть заклинания отдельно: её прерывание не обрывает остальное. */
-export function aside(p: Promise<void>): void {
-  p.catch((e: unknown) => {
-    if (e !== STOP) warn(e);
-  });
-}
-
 // ---------- временные элементы и анимации ----------
 
 /** Элементы эффектов: их удаляет сама магия. */
@@ -117,32 +110,6 @@ const LIVE = new Set<Element>();
 const ANIMS = new Set<Animation>();
 /** Анимации настоящих элементов приложения: при прерывании они обрываются, и элемент сразу встаёт как есть. */
 const BOUND = new Set<Animation>();
-/** Классы, которые магия ненадолго поставила элементам приложения (тлеющий костёр): при прерывании они снимаются. */
-const MARKED = new Map<Element, Set<string>>();
-
-/** Поставить элементу приложения класс на время заклинания. */
-export function mark(el: Element | null | undefined, cls: string): void {
-  if (!el) return;
-  el.classList.add(cls);
-  const set = MARKED.get(el) ?? new Set<string>();
-  set.add(cls);
-  MARKED.set(el, set);
-}
-
-/** Снять класс, поставленный магией. */
-export function unmark(el: Element | null | undefined, cls: string): void {
-  if (!el) return;
-  el.classList.remove(cls);
-  const set = MARKED.get(el);
-  set?.delete(cls);
-  if (set && !set.size) MARKED.delete(el);
-}
-
-function unmarkAll(): void {
-  for (const [el, set] of MARKED) for (const c of set) el.classList.remove(c);
-  MARKED.clear();
-}
-
 export function fxNode(cls: string, parent: Element | null = L.fx, style: Record<string, string> | null = null, html = ''): HTMLElement | null {
   if (!parent) return null;
   const el = document.createElement('div');
@@ -290,7 +257,6 @@ function softClear(): void {
     }
   }
   for (const a of [...BOUND]) a.cancel();
-  unmarkAll();
 }
 
 /** Прервать магию, когда действие отменили: хвост гаснет, числа встают на итог. */
@@ -303,7 +269,6 @@ export function interrupt(): void {
 function hardClear(): void {
   SPELL++;
   HARD++;
-  unmarkAll();
   clearParticles();
   settleNumbers();
   for (const el of [...LIVE]) drop(el);

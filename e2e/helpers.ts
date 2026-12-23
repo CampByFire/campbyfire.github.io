@@ -31,7 +31,7 @@ export const tab = (page: Page, name: string): Locator => page.getByRole('naviga
 /** Открыть Настройки: шестерёнка в верхней полосе Лагеря. */
 export async function openSettings(page: Page, part?: string) {
   const nav = page.getByRole('navigation', { name: 'Разделы' });
-  await nav.getByRole('button', { name: 'Лагерь', exact: true }).click();
+  await nav.getByRole('button', { name: 'Мастерская', exact: true }).click();
   await page.locator('.topbar').getByRole('button', { name: 'Настройки', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Настройки' })).toBeVisible();
   if (part) await page.getByRole('navigation', { name: 'Разделы настроек' }).getByRole('button', { name: part, exact: true }).click();

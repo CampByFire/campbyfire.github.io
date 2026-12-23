@@ -1,4 +1,4 @@
-// Свой цвет проекта: кодом цвета и ползунками, и номера над спутниками у костра в цвете их проекта.
+// Свой цвет проекта: кодом цвета и ползунками, и номера бирок в цвете их проекта.
 import { expect, test, type Locator } from '@playwright/test';
 import { addTask, axe, openGame, sheet, tab } from './helpers';
 
@@ -72,7 +72,7 @@ test('свой цвет проекта: кодом и ползунком, и о�
   await expect(edit.getByLabel('Код цвета')).toHaveValue('#1D776D');
 });
 
-test('номера над спутниками у костра в цвете их проекта', async ({ page }) => {
+test('номера бирок в цвете их проекта', async ({ page }) => {
   await openGame(page);
   await tab(page, 'Алхимия').click();
   await page.getByRole('button', { name: 'новый проект' }).click();
@@ -87,22 +87,21 @@ test('номера над спутниками у костра в цвете и�
   await addTask(page, 'Модуль React', { quest: 'Сертификат', size: '1 ч' });
   await addTask(page, 'Сдать отчёт', { quest: 'Работа', size: '1 ч' });
   await page.getByRole('button', { name: /Разжечь костёр/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Лагерь' })).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1, name: 'Мастерская' })).toBeAttached();
 
-  const scene = page.locator('.scene');
-  const cert = scene.getByRole('button', { name: /^1\. .*Модуль React/ });
-  const work = scene.getByRole('button', { name: /^2\. .*Сдать отчёт/ });
+  const scene = page.locator('.register');
+  const cert = scene.getByRole('button', { name: /^Модуль React/ });
+  const work = scene.getByRole('button', { name: /^Сдать отчёт/ });
   expect(await fill(cert.locator('.num'))).toBe(rgb('#2bb3a3'));
   expect(await fill(work.locator('.num'))).toBe(rgb('#4f7be0'));
-  // В списке дня номер того же цвета, что над головой.
+  // Бирки сохраняют контраст на пергаменте.
   const day = page.getByRole('region', { name: 'Задачи дня' });
-  expect(await fill(day.locator('.num').first())).toBe(rgb('#2bb3a3'));
   expect(await axe(page), 'Лагерь с номерами в цвете проектов').toEqual([]);
 
   // Спутник у огня: номер в цвете проекта, в золотой оправе.
-  await day.getByRole('button', { name: 'Позвать к огню' }).click();
+  await day.getByRole('button', { name: 'Начать задачу' }).click();
   await expect(day.getByRole('heading', { name: 'Сейчас у огня' })).toBeVisible();
-  const ring = scene.getByRole('button', { name: /^1\. .*у огня: Модуль React/ });
+  const ring = page.locator('.instrument-panel .card-head');
   expect(await fill(ring.locator('.num'))).toBe(rgb('#2bb3a3'));
   await expect(ring.locator('.num')).toHaveClass(/num-current/);
 });

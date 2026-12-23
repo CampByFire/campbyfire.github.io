@@ -128,15 +128,12 @@ test('котелки показывают уровень, дату и выбра
     expect(right!.x + right!.width).toBeLessThanOrEqual(width);
     await page.screenshot({ path: testInfo.outputPath(`алхимия-${width}.png`) });
   }
-  const fire = cards.first().locator('.brew-fire');
-  const bubble = cards.first().locator('.brew-bubble').first();
+  const fire = cards.first().locator('.brew-fire').first();
   await expect(fire).toHaveCSS('animation-name', 'brew-fire');
-  await expect(bubble).toHaveCSS('animation-name', 'brew-rise');
-  await expect(cards.first().locator('.brew-steam')).toBeVisible();
-  await expect(cards.last().locator('.brew-bubble, .brew-steam')).toHaveCount(0);
+  expect(Number(await cards.first().locator('.brew-level').getAttribute('height'))).toBeGreaterThan(0);
+  await expect(cards.last().locator('.brew-level')).toHaveAttribute('height', '0');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(fire).toHaveCSS('animation-name', 'none');
-  await expect(bubble).toHaveCSS('animation-name', 'none');
   await expect(fire).toBeVisible();
   await cards.nth(1).click();
   await sheet(page, 'Здоровье').getByRole('button', { name: 'Изменить сферу' }).click();
@@ -193,12 +190,12 @@ test('выполненное дело записывается прямо в с�
   await form.getByRole('button', { name: 'Записать выполненную задачу' }).click();
   await expect(card).toHaveAccessibleName(/Работа.*3 из 8/);
   await page.screenshot({ path: testInfo.outputPath('алхимия.png') });
-  const clipped = await tab(page, 'Лагерь').evaluate((button) => {
+  const clipped = await tab(page, 'Мастерская').evaluate((button) => {
     (button as HTMLButtonElement).click();
     const ghost = document.querySelector('.page-ghost');
-    const liquid = ghost?.querySelector('.cauldron [clip-path]');
-    const clip = ghost?.querySelector('.cauldron clipPath');
-    return !!clip?.id && liquid?.getAttribute('clip-path') === `url(#${clip.id})`;
+    const liquid = ghost?.querySelector('.cauldron .brew-level');
+    const clip = ghost?.querySelector('.cauldron linearGradient:nth-child(2)');
+    return !!clip?.id && liquid?.getAttribute('fill') === `url(#${clip.id})`;
   });
   expect(clipped).toBe(true);
   await expect(page.locator('.chip-day')).toHaveText('Пятница, 09:00');
@@ -262,7 +259,7 @@ test('напоминание оценить сферы: в Настройках,
   // В выходные в игру не заглядывали, поэтому сначала встречает «Костёр ждал».
   await setTime(page, at(10, 0, 26));
   await sheet(page, 'Костёр ждал').getByRole('button', { name: 'Собрать отряд' }).click();
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   const notice = page.locator('.notice');
   await expect(notice).toContainText('Пора оценить сферы');
   await notice.getByRole('button', { name: 'Оценить' }).click();
@@ -275,7 +272,7 @@ test('напоминание оценить сферы: в Настройках,
   await every.getByRole('radio', { name: 'Не напоминать' }).click();
   await setTime(page, at(10, 0, 30));
   await sheet(page, 'Костёр ждал').getByRole('button', { name: 'Собрать отряд' }).click();
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await expect(page.locator('.notice')).toBeHidden();
 });
 

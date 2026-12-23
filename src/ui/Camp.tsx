@@ -1,5 +1,5 @@
-// Экран дня: сцена лагеря сверху, лист с текущей задачей и планом снизу. Всё на одном экране.
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+// Верстак, хронометр и журнал дел текущего дня.
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { EMBER_EVERY, EMBER_XP, HOUR, MANA_LOW, MANA_MAX, MANA_REST_PER_HOUR, RESTED_XP_BONUS, SPARK_AFTER, SPARK_XP, estimateOf, heroLevel } from '../game/rules';
 import {
   canSecondWind,
@@ -9,6 +9,7 @@ import {
   dismissIdle,
   embersOf,
   findQuest,
+  sphereOf,
   isStarted,
   isUndead,
   lightFire,
@@ -28,57 +29,26 @@ import { habitWeek, weekOf } from '../game/habits';
 import { canBuy, goalOf, shortOf, unlockedBy } from '../game/shop';
 import type { State, Task } from '../game/types';
 import { campView, type CampView, type Tone } from '../game/view';
-import { CLASS_AT, CLASS_BY_LEVEL, SHIFT_NAME, W, WEEKDAY_NAME, goldText } from '../game/words';
-import { SCENE, SCENE_H, SCENE_W, assetUrl } from '../scene/scene';
+import { brewIcon, CLASS_AT, CLASS_BY_LEVEL, SHIFT_NAME, W, WEEKDAY_NAME, goldText } from '../game/words';
+import { questHex } from '../game/color';
+import { Apparatus, SampleMark } from './Apparatus';
+import { QuestEmblem } from './QuestEmblem';
+import type { QuestIcon } from '../game/words';
 import type { Ui } from './App';
 import { openCalendar, tomorrowNews } from './Calendar';
-import { useSize } from './hooks';
 import { GIcon, LIcon } from './Icon';
 import { interrupt } from './magic/engine';
 import { done, kindle, rest, summon, wind } from './magic/spells';
-import { campShown, dusk, lightNow } from './magic/world';
 import { LevelMark, SpentMark, TaskMeta, numLook } from './parts';
-import { Scene } from './Scene';
-import { dragHeight, snapUp } from './shade';
 import { syncTrouble } from './SyncPanel';
 
-export function Camp({ ui, side }: { ui: Ui; side: boolean }) {
+export function Camp({ ui }: { ui: Ui }) {
   const { store, now } = ui;
   const s = store.state;
-  const v = campView(s, now, ui.cheer?.taskId ?? null);
+  const v = campView(s, now);
   const current = v.current;
   const spent = current ? spentNow(s, current, now) : 0;
   const timer = current ? formatTimer(spent) : null;
-
-  const [rootRef, root] = useSize<HTMLDivElement>();
-  const [wrapRef, wrap] = useSize<HTMLDivElement>();
-  const sheetRef = useRef<HTMLElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const rowsRef = useRef<HTMLDivElement>(null);
-  const doneRef = useRef<HTMLDivElement>(null);
-  const handleRef = useRef<HTMLButtonElement>(null);
-  const [fixedH, setFixedH] = useState(0);
-
-  // Шторка: свёрнутая стоит под сценой, как раньше; развёрнутая поднимается поверх сцены со всеми задачами дня.
-  // ui.shade говорит, куда она едет; up держит развёрнутый вид, пока она уезжает вниз; drag, пока её тянут.
-  const [up, setUp] = useState(ui.shade && !side);
-  const [drag, setDrag] = useState(false);
-  const [showDone, setShowDone] = useState(false);
-  const [mini, setMini] = useState(false);
-  const isUp = !side && (ui.shade || up || drag);
-  const showAll = side || isUp;
-  /** Высота свёрнутой шторки: на её место встаёт пустое место, пока она развёрнута, и сцена не прыгает. */
-  const lowH = useRef(0);
-  const wasUp = useRef(false);
-
-  useLayoutEffect(() => {
-    if (side || isUp) return;
-    const sh = sheetRef.current?.getBoundingClientRect().height ?? 0;
-    const rh = rowsRef.current?.getBoundingClientRect().height ?? 0;
-    lowH.current = sh;
-    const f = Math.round(sh - rh);
-    if (Math.abs(f - fixedH) > 1) setFixedH(f);
-  });
 
   // Искра и угольки приходят сами, пока идёт таймер: о них говорят сообщением, а магия несёт опыт к уровню.
   const seen = useRef(new Map<string, string>());
@@ -96,464 +66,69 @@ export function Camp({ ui, side }: { ui: Ui; side: boolean }) {
     }
   }, [current?.id, fireKey]);
 
-  // Магия жизни лагеря: новая нежить, письмо и спутники показываются, когда лагерь видно без листа.
-  useLayoutEffect(() => campShown(v, ui.covered));
-
-  // Сумерки: свет меняется со временем. Заклинание зовётся до перерисовки, пока на сцене прежний свет.
-  useEffect(() => {
-    let light = lightNow(store.state, store.now());
-    return store.subscribe(() => {
-      const next = lightNow(store.state, store.now());
-      if (next === light) return;
-      light = next;
-      dusk(next);
-    });
-  }, [store]);
-
-  const compact = root.h > 0 && root.h < 700;
-  const narrow = root.w > 0 && window.matchMedia('(max-width: 480px), (pointer: coarse) and (orientation: portrait)').matches;
-  const rowH = compact ? 40 : 44;
-  // На телефоне отводим место под сцену во всю ширину, а оставшиеся строки уходят в шторку.
-  const rowScale = narrow ? 1 : compact ? COMPACT_SCALE : ROW_SCALE;
-  const contentH = (CONTENT.bottom - CONTENT.top) * (root.w / SCENE_W) * rowScale;
-  const sceneMin = Math.max(170, Math.round(contentH + TOPBAR_H + BADGE_H));
-  const fit = Math.max(1, Math.min(5, Math.floor((root.h - fixedH - sceneMin) / rowH)));
-  // Задача из карточки «Дальше» в списке не повторяется.
-  const nextInCard = !v.asleep && !ui.cheer && !v.onBreak && !current;
-  const list = nextInCard ? v.main.slice(1) : v.main;
-  const cut = list.length > fit ? list.slice(0, fit - 1) : list;
-  const hidden = list.length - cut.length;
-  const shown = showAll ? list : cut;
-  // Тянуть есть что, если в свёрнутой шторке не все задачи дня или за день уже что-то сделано.
-  const canOpen = !side && !v.asleep && (hidden > 0 || v.doneToday > 0);
-
-  /** Выше шторка не поднимается: над ней остаётся верхняя полоса с датой, золотом и маной. */
-  const highMax = () => {
-    const rootEl = rootRef.current;
-    if (!rootEl) return lowH.current;
-    const top = rootEl.getBoundingClientRect().top;
-    const bar = wrapRef.current?.querySelector('.topbar')?.getBoundingClientRect().bottom ?? top + TOPBAR_H;
-    return Math.max(lowH.current, rootEl.clientHeight - (bar - top) - SHADE_GAP);
-  };
-  /** Развёрнутая шторка ровно по содержимому, но не выше highMax. */
-  const highH = () => {
-    const el = sheetRef.current;
-    const body = bodyRef.current;
-    if (!el || !body) return highMax();
-    const pad = parseFloat(getComputedStyle(el).paddingBottom) || 0;
-    return Math.max(lowH.current, Math.min(highMax(), body.offsetTop + body.scrollHeight + pad));
-  };
-
-  const setShade = (next: boolean) => {
-    if (next && !isUp) lowH.current = sheetRef.current?.getBoundingClientRect().height ?? lowH.current;
-    ui.setShade(next);
-  };
-
-  // Развернуть нечего (отбой, все дела видны и ничего не сделано): шторка сворачивается сама.
-  useEffect(() => {
-    if (!side && !canOpen && ui.shade) ui.setShade(false);
-  }, [side, canOpen, ui.shade]);
-
-  // Свёрнутую шторку ещё показываем развёрнутой, пока она уезжает вниз.
-  useEffect(() => {
-    if (side) {
-      setDrag(false);
-      setUp(false);
-      return;
-    }
-    if (ui.shade) {
-      setUp(true);
-      return;
-    }
-    if (!up || drag) return;
-    const id = window.setTimeout(
-      () => {
-        setUp(false);
-        setShowDone(false);
-      },
-      ui.motion === 'off' ? 0 : SHADE_MS,
-    );
-    return () => window.clearTimeout(id);
-  }, [side, ui.shade, up, drag, ui.motion]);
-
-  // Высоту развёрнутой шторки ставим сами: от свёрнутой к нужной, и CSS её плавно ведёт.
-  useLayoutEffect(() => {
-    const el = sheetRef.current;
-    const was = wasUp.current;
-    wasUp.current = isUp;
-    if (!el || (drag && !side)) return;
-    if (!isUp) {
-      el.style.height = '';
-      // Если кнопка исчезла при сворачивании, фокус остаётся в задачах дня.
-      if (was && (document.activeElement === document.body || !document.activeElement)) {
-        (side ? el : handleRef.current)?.focus({ preventScroll: true });
-      }
-      return;
-    }
-    if (!was) {
-      el.style.height = `${lowH.current}px`;
-      void el.offsetHeight;
-    }
-    el.style.height = `${ui.shade ? highH() : lowH.current}px`;
-  });
-
-  // Сделанные задачи раскрылись внизу: подвинуть список, чтобы их было видно.
-  useEffect(() => {
-    if (showDone && (side || ui.shade)) doneRef.current?.scrollIntoView({ block: 'nearest', behavior: ui.motion === 'full' ? 'smooth' : 'auto' });
-  }, [showDone, side, ui.shade]);
-
-  const toggleDone = () => {
-    if (!side && !ui.shade) {
-      setShowDone(true);
-      setShade(true);
-    } else setShowDone((d) => !d);
-  };
-
-  // Пальцем шторку тянут за любое место: вверх из свёрнутой, вниз из развёрнутой, когда её список
-  // прокручен к началу. Мышью тянут за ручку. Отпущенная, она встаёт к ближайшему положению.
-  const live = useRef({ canOpen, shade: ui.shade, isUp });
-  live.current = { canOpen, shade: ui.shade, isUp };
-  /** Только что тянули: нажатие, которым закончилось движение, не открывает задачу. */
-  const dragged = useRef(false);
-  const grab = useRef<{ y: number; x: number; h: number; low: number; high: number; inBody: boolean; on: boolean | null; ly: number; lt: number; v: number } | null>(null);
-
-  const dragStart = (x: number, y: number, target: EventTarget | null) => {
-    const el = sheetRef.current;
-    if (!el || !live.current.canOpen) return;
-    const h = el.getBoundingClientRect().height;
-    if (!live.current.isUp) lowH.current = h;
-    grab.current = {
-      y,
-      x,
-      h,
-      low: lowH.current,
-      high: live.current.isUp ? highH() : highMax(),
-      inBody: !!bodyRef.current && target instanceof Node && bodyRef.current.contains(target),
-      on: null,
-      ly: y,
-      lt: performance.now(),
-      v: 0,
-    };
-  };
-  /** Вернёт true, если шторку тянут и движение пальца надо забрать у прокрутки. */
-  const dragMove = (x: number, y: number): boolean => {
-    const g = grab.current;
-    const el = sheetRef.current;
-    if (!g || !el) return false;
-    const dy = y - g.y;
-    if (g.on === null) {
-      const body = bodyRef.current;
-      const atTop = !body || body.scrollTop <= 0;
-      // Из развёрнутой вниз тянут, только когда список у начала; вверх её список прокручивается.
-      const could = !live.current.shade ? dy <= 0 : !g.inBody || (dy >= 0 && atTop);
-      if (Math.abs(dy) < DRAG_SLOP && Math.abs(x - g.x) < DRAG_SLOP) return could;
-      if (!could || Math.abs(x - g.x) > Math.abs(dy)) {
-        grab.current = null;
-        return false;
-      }
-      g.on = true;
-      el.style.height = `${g.h}px`;
-      setDrag(true);
-    }
-    const now = performance.now();
-    if (now > g.lt) g.v = 0.6 * ((y - g.ly) / (now - g.lt)) + 0.4 * g.v;
-    g.ly = y;
-    g.lt = now;
-    el.style.height = `${dragHeight(g.h, dy, g.low, g.high)}px`;
-    return true;
-  };
-  const dragEnd = () => {
-    const g = grab.current;
-    grab.current = null;
-    const el = sheetRef.current;
-    if (!g || !g.on || !el) return;
-    dragged.current = true;
-    window.setTimeout(() => (dragged.current = false), 400);
-    const open = snapUp(el.getBoundingClientRect().height, g.v, g.low, g.high);
-    setDrag(false);
-    ui.setShade(open);
-  };
-
-  useEffect(() => {
-    const el = sheetRef.current;
-    if (!el || side) return;
-    const start = (e: TouchEvent) => {
-      if (e.touches.length === 1) dragStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
-      else grab.current = null;
-    };
-    const move = (e: TouchEvent) => {
-      if (e.touches.length === 1 && dragMove(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault();
-    };
-    el.addEventListener('touchstart', start, { passive: true });
-    el.addEventListener('touchmove', move, { passive: false });
-    el.addEventListener('touchend', dragEnd);
-    el.addEventListener('touchcancel', dragEnd);
-    return () => {
-      grab.current = null;
-      dragged.current = false;
-      el.removeEventListener('touchstart', start);
-      el.removeEventListener('touchmove', move);
-      el.removeEventListener('touchend', dragEnd);
-      el.removeEventListener('touchcancel', dragEnd);
-    };
-  }, [side]);
-
-  const handleDown = (e: PointerEvent) => {
-    if (e.pointerType === 'touch' || e.button !== 0) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragStart(e.clientX, e.clientY, e.currentTarget);
-  };
-  const handleMove = (e: PointerEvent) => {
-    if (e.pointerType !== 'touch') dragMove(e.clientX, e.clientY);
-  };
-  const handleUp = (e: PointerEvent) => {
-    if (e.pointerType !== 'touch') dragEnd();
-  };
-
-  const bg = SCENE.backgrounds[v.light] ?? SCENE.backgrounds.day;
-  const wide = side || narrow ? SCENE.wide : undefined;
-  const wideBg = wide?.backgrounds[v.light] ?? wide?.backgrounds.day;
-  const box = sceneBox(wrap.w, wrap.h, wideBg ? wide?.size : undefined, side);
-  const backdrop = box.backdrop;
-
+  const panel = useRef<HTMLDivElement>(null);
+  const [selectedId, select] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const planned = [...v.main, ...v.later];
+  const plannedIds = new Set(planned.map(t => t.id));
+  const tasks = [...planned, ...v.undead.filter(t => t.id !== current?.id && !plannedIds.has(t.id))];
+  const selected = tasks.find(t => t.id === selectedId) ?? tasks[0] ?? null;
+  const cheerId = ui.cheer?.taskId;
+  const finished = cheerId ? s.tasks.find(t => t.id === cheerId) : null;
+  const sample = v.asleep ? null : finished || current || selected;
+  const estimate = sample && estimateOf(sample);
+  const sphere = sample && sphereOf(s, sample.questId);
+  const detail = (t: Task) => ui.open({ kind: 'task', taskId: t.id });
+  const inspecting = !current && !ui.cheer && !v.asleep && !v.onBreak;
   return (
-    <div class={`camp${compact ? ' is-compact' : ''}${side ? ' is-split' : ''}`} ref={rootRef}>
-      <h1 class="sr-only">{W.camp}</h1>
-      {/* Картинки поляны не ловят пальца, а меню по долгому нажатию в сцене не открывается совсем. */}
-      <div class={`scene-wrap${backdrop ? ' has-backdrop' : ''}`} ref={wrapRef} inert={isUp} onContextMenu={(e) => e.preventDefault()}>
-        {backdrop && wideBg && <img class="scene-backdrop" src={assetUrl(wideBg)} style={backdrop} alt="" aria-hidden="true" draggable={false} />}
-        {box.gaps && bg && !backdrop && <img class="scene-blur" src={assetUrl(bg)} alt="" aria-hidden="true" draggable={false} />}
-        <div class="scene-box" style={box.style}>
-          <Scene
-            view={v}
-            timer={v.running || (current && !v.onBreak) ? timer : null}
-            onTask={(id) => ui.open({ kind: 'task', taskId: id })}
-            onLetters={() => ui.open({ kind: 'letters' })}
-            unit={box.unit}
-            hasBackdrop={!!backdrop}
-          />
+    <div class="workshop">
+      <TopBar ui={ui} v={v} />
+      <header class="workshop-head">
+        <h1>{W.camp}</h1>
+        <div class="bench-tools">
+          {v.inbox > 0 && <button class="tool" onClick={() => ui.open({ kind: 'letters' })} aria-label={`Письма у вестника: ${v.inbox}`}><LIcon name="envelope" size={17} />{v.inbox}</button>}
+          <button class="tool" aria-label="Записать мысль" onClick={() => ui.open({ kind: 'thought' })}><LIcon name="bulb" size={18} /></button>
+          <CalendarChip ui={ui} />
         </div>
-        {backdrop && <div class="scene-shade" aria-hidden="true" />}
-        <TopBar ui={ui} v={v} />
-        {/* Нижняя полоса сцены: слева «ещё у костра», справа мысль и календарь. Одна строка, чтобы они не наезжали друг на друга. */}
-        <div class="camp-bottom">
-          {(v.extraSeated > 0 || v.extraRoad > 0) && (
-            <button class="scene-more" onClick={() => ui.go('plan')}>
-              <span>
-                {v.extraSeated > 0 && `ещё ${v.extraSeated} у костра`}
-                {v.extraSeated > 0 && v.extraRoad > 0 && ' · '}
-                {v.extraRoad > 0 && 'на дороге туман'}
-              </span>
-            </button>
-          )}
-          {/* Быстрая мысль, чтобы записать, не уходя из лагеря, и рядом ближайшее событие. */}
-          <div class="camp-book">
-            <button class="camp-hit" aria-label="Записать мысль" title="Записать мысль" onClick={() => ui.open({ kind: 'thought' })}>
-              <span class="chip camp-book-btn">
-                <LIcon name="bulb" size={18} />
-              </span>
-            </button>
-            <CalendarChip ui={ui} />
-          </div>
-        </div>
-      </div>
-
-      {/* Пока шторка развёрнута, она лежит поверх сцены, а на её прежнем месте пусто. Нажатие на сцену её сворачивает. */}
-      {isUp && <div class="sheet-space" style={{ height: `${Math.max(0, lowH.current - SHEET_OVERLAP)}px` }} />}
-      {isUp && <div class={`shade-dim${ui.shade ? ' is-on' : ''}`} aria-hidden="true" onClick={() => ui.setShade(false)} />}
-      <section
-        class={`sheet${isUp ? ' is-up' : ''}${!side && drag ? ' is-dragging' : ''}`}
-        ref={sheetRef}
-        aria-label="Задачи дня"
-        tabIndex={side ? 0 : undefined}
-        onClickCapture={(e) => {
-          if (!dragged.current) return;
-          dragged.current = false;
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-      >
-        {canOpen && (
-          <button
-            class="sheet-grip"
-            ref={handleRef}
-            aria-label="Все задачи дня"
-            aria-expanded={ui.shade}
-            aria-controls="day-tasks"
-            onClick={() => setShade(!ui.shade)}
-            onPointerDown={handleDown}
-            onPointerMove={handleMove}
-            onPointerUp={handleUp}
-            onPointerCancel={handleUp}
-          >
-            <span class="sheet-handle" />
-          </button>
-        )}
-        {!side && !canOpen && (
-          <div class="sheet-grip" aria-hidden="true">
-            <span class="sheet-handle" />
-          </div>
-        )}
-        <div class="sheet-body" id="day-tasks" ref={bodyRef}>
-          {!side && (
-            <button class="link-btn camp-fold" aria-expanded={!mini || isUp} onClick={() => { setMini(isUp || !mini); if (isUp) setShade(false); }}>
-              {mini && !isUp ? 'Показать задачи дня' : 'Свернуть до текущей задачи'}
-            </button>
-          )}
-          <div hidden={mini && !showAll}>
-          {v.summaryDue && (
-            <button class="banner" onClick={() => ui.open({ kind: 'summary' })}>
-              <GIcon name="zzz" size={16} />
-              Скоро отбой: подвести итоги дня
-              <LIcon name="chevron" size={16} />
-            </button>
-          )}
+      </header>
+      <section class="bench-layout" aria-label="Задачи дня">
+        <div class="instrument-panel" ref={panel}>
+          {!v.asleep && <>
+            <h2 class="instrument-label">{finished ? 'Перегон завершён' : current ? 'Экстрактор' : 'Верстак'}</h2>
+            {sample && <button class="sample-title" aria-label={`Карточка: ${sample.title}`} onClick={() => detail(sample)}>{sample.title}</button>}
+            <div class={`instrument ${finished ? 'is-finished' : v.running ? 'is-running' : ''}`}>
+              <Apparatus level={sample?.level ?? 1} active={!!current || !!finished} receiver={finished && sphere ? questHex(sphere.color) : undefined} />
+              <div class="specimen">
+                {sample && sphere && <span class="sphere-seal" aria-hidden="true"><QuestEmblem icon={v.icons.get(sample.id) ?? brewIcon(sphere.id)} /></span>}
+                <div class="specimen-name">{sphere?.name ?? (sample ? W.noSphere : 'Мастерская алхимика')}</div>
+                {!sample && <strong>Верстак свободен</strong>}
+                {finished && sphere ? <span class="ether-receipt">Эфир в котле «{sphere.name}»</span> : sample && <span>{estimate ? formatDuration(estimate) : 'Несколько дней'}</span>}
+              </div>
+            </div>
+          </>}
+          {v.summaryDue && <button class="banner" onClick={() => ui.open({ kind: 'summary' })}>Скоро отбой: подвести итоги дня</button>}
           {!v.asleep && restedLeft(s) > 0 && <RestedHint left={restedLeft(s)} />}
-          </div>
-          <MainCard ui={ui} v={v} timer={timer} seconds={current ? formatTimerSeconds(spent) : ''} />
-
-          <div hidden={mini && !showAll}>
-          {!v.asleep && (list.length > 0 || v.doneToday > 0) && (
-            <div class="list-head">
-              <h2 class="sc">{W.moreToday}</h2>
-              {v.doneToday > 0 && (
-                <button class="list-done" aria-expanded={showAll && showDone} aria-controls="day-done" onClick={toggleDone}>
-                  <GIcon name="check" size={13} />
-                  {v.doneToday} сделано
-                </button>
-              )}
-            </div>
-          )}
-          <div ref={rowsRef}>
-            {!v.asleep &&
-              shown.map((t) => (
-                <TaskRow
-                  key={t.id}
-                  s={s}
-                  t={t}
-                  format={ui.clockFormat}
-                  dateFormat={ui.dateFormat}
-                  n={v.numbers.get(t.id) ?? 0}
-                  tone={v.tones.get(t.id) ?? 'today'}
-                  color={v.colors.get(t.id)}
-                  onClick={() => ui.open({ kind: 'task', taskId: t.id })}
-                />
-              ))}
-            {!v.asleep && !showAll && hidden > 0 && (
-              <button class="row row-more" aria-controls="day-tasks" aria-expanded={false} onClick={() => setShade(true)}>
-                <span class="row-title">Ещё {hidden} в плане дня</span>
-                <LIcon name="chevron" size={16} />
-              </button>
-            )}
-          </div>
-          {!v.asleep && v.later.length > 0 && (
-            <button class="row row-later" onClick={() => ui.go('plan')}>
-              <span class="num-stack" aria-hidden="true">
-                {v.later.slice(0, 2).map((t) => (
-                  <span key={t.id} {...numLook('evening', v.colors.get(t.id), 'num-sm')}>
-                    {v.numbers.get(t.id)}
-                  </span>
-                ))}
-              </span>
-              <span class="row-title row-muted">
-                {W.evening}: {v.later.map((t) => t.title).join(', ')}
-              </span>
-              <LIcon name="chevron" size={16} />
-            </button>
-          )}
-          {showAll && showDone && v.done.length > 0 && (
-            <div id="day-done" class="done-rows" ref={doneRef}>
-              <h3 class="sr-only">Сделано сегодня</h3>
-              {v.done.map((t) => (
-                <button key={t.id} class="row row-done" onClick={() => ui.open({ kind: 'task', taskId: t.id })}>
-                  <span class="done-mark" aria-hidden="true">
-                    <GIcon name="check" size={13} />
-                  </span>
-                  <span class="row-title">{t.title}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          </div>
+          <MainCard ui={ui} v={v} selected={selected} timer={timer} seconds={current ? formatTimerSeconds(spent) : ''} />
+        </div>
+        <div class="register">
+          <div class="register-head"><h2>Дела на сегодня</h2><button class="tool" aria-label="Добавить дело на сегодня" onClick={() => ui.open({ kind: 'add', day: s.day })}><LIcon name="plus" size={18} /></button></div>
+          {!v.asleep && tasks.map(t => (
+            <TaskRow key={t.id} s={s} t={t} format={ui.clockFormat} dateFormat={ui.dateFormat}
+              n={v.numbers.get(t.id) ?? 0} tone={v.tones.get(t.id) ?? 'today'} color={v.colors.get(t.id)}
+              icon={v.icons.get(t.id)} selected={inspecting ? t.id === selected?.id : undefined}
+              onClick={() => {
+                if (!inspecting) return detail(t);
+                select(t.id);
+                panel.current?.scrollIntoView({ block: 'nearest' });
+              }} />
+          ))}
+          {(!tasks.length || v.asleep) && <p class="register-empty">{v.asleep ? 'День закрыт' : current ? 'Других дел на сегодня нет' : 'Здесь появятся дела из плана дня'}</p>}
+          {v.doneToday > 0 && <button class="list-done" aria-expanded={showDone} aria-controls="day-done" onClick={() => setShowDone(!showDone)}><GIcon name="check" size={14} />{v.doneToday} сделано</button>}
+          <div id="day-done" hidden={!showDone}>{v.done.map(t => <button key={t.id} class="row row-done" onClick={() => detail(t)}><GIcon name="check" size={16} />{t.title}</button>)}</div>
         </div>
       </section>
     </div>
   );
-}
-
-/** Лист заходит на сцену скруглённым краем. */
-const SHEET_OVERLAP = 22;
-/** Столько шторка задач дня едет вверх или вниз (как transition у .sheet.is-up в styles.css). */
-const SHADE_MS = 260;
-/** Зазор над развёрнутой шторкой под верхней полосой. */
-const SHADE_GAP = 10;
-/** Палец сдвинулся на столько, и понятно, тянут шторку или нажимают. */
-const DRAG_SLOP = 8;
-/** Нижний край верхней полосы с датой, золотом и маной. */
-const TOPBAR_H = 54;
-/** Номер над макушкой вместе с хвостиком, в пикселях экрана: от масштаба сцены не зависит. */
-const BADGE_H = 40;
-
-/** Что на картинке должно быть видно: от макушки самого дальнего скелета на дороге до ног тех, кто сидит впереди. */
-const CONTENT = (() => {
-  let top = SCENE_H;
-  for (const sp of Object.values(SCENE.sprites)) if (sp.head) top = Math.min(top, sp.head[1]);
-  const bottom = Math.max(...Object.values(SCENE.spots).map((p) => p[1])) + 12;
-  return { top: Math.max(0, top), bottom: Math.min(SCENE_H, bottom) };
-})();
-
-/** Насколько сцена может уменьшиться ради строки плана: на обычном экране и на низком. */
-const ROW_SCALE = 0.95;
-const COMPACT_SCALE = 0.8;
-/** Меньше сцена не становится: фигуры должны оставаться различимыми. */
-const MIN_SCALE = 0.62;
-
-/**
- * Картинка заполняет область сцены. Если фигуры не помещаются между верхней полосой и нижним
- * краем, кадр уменьшается. Свободное место заполняет широкий фон, снятый с той же точки.
- */
-function sceneBox(w: number, h: number, wide: [number, number] | undefined, side: boolean) {
-  if (!w || !h) return { style: { width: '100%', aspectRatio: `${SCENE_W} / ${SCENE_H}` }, gaps: false };
-  // Между этими линиями экрана должна встать нужная часть картинки.
-  const from = TOPBAR_H + BADGE_H;
-  const to = h - SHEET_OVERLAP;
-  const cover = Math.max(w / SCENE_W, h / (side && wide ? wide[1] : SCENE_H));
-  const fit = (to - from) / (CONTENT.bottom - CONTENT.top);
-  const wideCover = wide ? Math.max(w / wide[0], h / wide[1]) : 0;
-  const min = side && wide ? wideCover : w / SCENE_W * MIN_SCALE;
-  const k = Math.max(min, Math.min(cover, fit), wideCover);
-  const boxW = SCENE_W * k;
-  const boxH = SCENE_H * k;
-  const want = (from + to) / 2 - ((CONTENT.top + CONTENT.bottom) / 2) * k;
-  // Сначала стараемся обойтись без пустот, но нужная часть важнее: номера не уходят под верхнюю полосу.
-  const minTop = from - CONTENT.top * k;
-  const maxTop = to - CONTENT.bottom * k;
-  let top = Math.min(0, Math.max(h - boxH, want));
-  top = minTop > maxTop ? minTop : Math.min(maxTop, Math.max(minTop, top));
-  const left = (w - boxW) / 2;
-  let backdrop: preact.JSX.CSSProperties | undefined;
-  if (wide) {
-    const width = wide[0] * k;
-    const height = wide[1] * k;
-    const extraY = (height - boxH) / 2;
-    // Геометрический центр широкого кадра совпадает с центром слоя фигур.
-    top = Math.min(extraY, Math.max(h - boxH - extraY, top));
-    backdrop = { width, height, left: (w - width) / 2, top: top - extraY };
-  }
-  const gaps = boxW < w - 0.5 || top > 0.5 || top + boxH < h - 0.5;
-  const edges = [top, left, h - top - boxH, left];
-  return {
-    style: {
-      width: `${boxW}px`,
-      height: `${boxH}px`,
-      left: `${left}px`,
-      top: `${top}px`,
-      '--cloud-inset': edges.map((edge) => `${-Math.max(0, edge)}px`).join(' '),
-    },
-    gaps,
-    unit: k,
-    backdrop,
-  };
 }
 
 function TopBar({ ui, v }: { ui: Ui; v: CampView }) {
@@ -659,7 +234,7 @@ export function CallLabel() {
   );
 }
 
-function MainCard({ ui, v, timer, seconds }: { ui: Ui; v: CampView; timer: string | null; seconds: string }) {
+function MainCard({ ui, v, selected, timer, seconds }: { ui: Ui; selected: Task | null; v: CampView; timer: string | null; seconds: string }) {
   const { store, now } = ui;
   const s = store.state;
 
@@ -825,9 +400,6 @@ function MainCard({ ui, v, timer, seconds }: { ui: Ui; v: CampView; timer: strin
           </span>
           <h2 class="sc">{W.nowAtFire}</h2>
         </div>
-        <button class="card-title-btn" onClick={() => ui.open({ kind: 'task', taskId: cur.id })}>
-          <span class="card-title">{cur.title}</span>
-        </button>
         <div class="card-sub">
           {q ? q.name : W.noSphere} · <LevelMark level={cur.level} /> · {CLASS_AT[cls]}
         </div>
@@ -877,28 +449,17 @@ function MainCard({ ui, v, timer, seconds }: { ui: Ui; v: CampView; timer: strin
     );
   }
 
-  const next = v.main[0] ?? v.later[0] ?? null;
+  const next = selected;
   const unlit = s.litDay !== s.day;
   if (next) {
     return (
       <div class="card">
-        <div class="card-head">
-          <GIcon name="campfire" size={18} class="ic-fire" />
-          <h2 class="sc">{unlit ? 'Задача на сегодня' : W.atFireEmpty}</h2>
-        </div>
-        <div class="next next-big">
-          <span {...numLook(v.tones.get(next.id) ?? 'today', v.colors.get(next.id), 'num-sm')} aria-hidden="true">
-            {v.numbers.get(next.id)}
-          </span>
-          <span class="next-title">{next.title}</span>
-          {isStarted(s, next) ? <SpentMark ms={next.spentMs} /> : <TaskMeta s={s} t={next} format={ui.clockFormat} dateFormat={ui.dateFormat} />}
-        </div>
         {next.cue && !isStarted(s, next) && <Cue text={next.cue} />}
         <SecondWind ui={ui} />
         <div class="btns">
           <button class="btn btn-gold" onClick={() => callToFire(ui, next, unlit)}>
             <GIcon name="campfire" size={18} />
-            {isStarted(s, next) ? W.resume : unlit ? 'Начать задачу' : <CallLabel />}
+            {isStarted(s, next) ? W.resume : 'Начать задачу'}
           </button>
           <button class="btn btn-ghost" onClick={() => toggleRest(ui)}>
             {W.rest}
@@ -1084,7 +645,7 @@ export function callToFire(ui: Ui, t: Task, lightCamp = false): void {
     if (lightCamp) lightFire(st, n);
     return start(st, n, t.id);
   });
-  summon(t.id, switchCost, mana);
+  summon(switchCost, mana);
   // Прежняя задача уходит от огня с сохранённым временем: к ней можно вернуться, и таймер продолжит.
   const left = prev && prev.id !== t.id ? ui.store.state.tasks.find((x) => x.id === prev.id) : undefined;
   const kept = left && isStarted(ui.store.state, left) ? `«${left.title}» ждёт у костра, ${formatSpent(left.spentMs)} сохранено` : null;
@@ -1098,7 +659,7 @@ export function finish(ui: Ui, t: Task, level?: 1 | 2 | 3 | 4): void {
   const result = ui.store.act((st, n) => complete(st, n, t.id, level));
   if (!result) return;
   ui.setCheer({ taskId: t.id, result, until: 0 });
-  done(t.id, result, before, heroLevel(ui.store.state.hero.xp).level);
+  done(before, heroLevel(ui.store.state.hero.xp).level);
 }
 
 /** Привал или «Снова в путь». */
@@ -1107,7 +668,7 @@ function toggleRest(ui: Ui): void {
   const hadFocus = (document.activeElement as HTMLElement | null)?.hasAttribute('data-rest') ?? false;
   ui.setCheer(null);
   ui.store.act((st, n) => toggleBreak(st, n));
-  rest(ui.store.state.breakSince !== null);
+  rest();
   if (hadFocus) requestAnimationFrame(() => document.querySelector<HTMLElement>('.card [data-rest]')?.focus());
 }
 
@@ -1122,16 +683,17 @@ export function pauseHere(ui: Ui): void {
 export function backToWork(ui: Ui): void {
   const hadFocus = (document.activeElement as HTMLElement | null)?.hasAttribute('data-pause') ?? false;
   ui.store.act((st, n) => resume(st, n));
-  rest(false);
+  rest();
   if (hadFocus) requestAnimationFrame(() => document.querySelector<HTMLElement>('.card [data-pause]')?.focus());
 }
 
-function TaskRow({ s, t, format, dateFormat, n, tone, color, onClick }: { s: State; t: Task; format: ClockFormat; dateFormat: DateFormat; n: number; tone: Tone; color: string | undefined; onClick: () => void }) {
+function TaskRow({ s, t, format, dateFormat, n, tone, color, icon, selected, onClick }: { icon?: QuestIcon; selected?: boolean; s: State; t: Task; format: ClockFormat; dateFormat: DateFormat; n: number; tone: Tone; color: string | undefined; onClick: () => void }) {
   return (
-    <button class="row" onClick={onClick}>
+    <button class="row task-tag" aria-pressed={selected} onClick={onClick}>
       <span {...numLook(tone, color, 'num-sm')} aria-hidden="true">
         {n}
       </span>
+      {icon ? <QuestEmblem icon={icon} /> : <SampleMark level={t.level} />}
       <span class="row-title">{t.title}</span>
       {isStarted(s, t) && !isUndead(t, s.day) ? <SpentMark ms={t.spentMs} /> : <TaskMeta s={s} t={t} format={format} dateFormat={dateFormat} />}
     </button>

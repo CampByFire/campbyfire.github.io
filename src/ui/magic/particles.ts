@@ -605,39 +605,6 @@ export function rain(x0: number, x1: number, o: RainOptions = {}): void {
 }
 
 /** Путь по дуге: из x0, y0 в x1, y1 через точку cx, cy, как у полёта. */
-export interface Path {
-  x0: number;
-  y0: number;
-  cx: number;
-  cy: number;
-  x1: number;
-  y1: number;
-}
-
-/** Искры бегут по тому же пути, что и летящая картинка: хвост письма. */
-export function along(path: Path, o: { n?: number; cols?: string[]; life?: number; delay?: number; stagger?: number; size?: number; trail?: number } = {}): void {
-  if (still || !cv) return;
-  const n = o.n ?? 8;
-  const cols = o.cols ?? PAL.arcane;
-  for (let i = 0; i < n; i++) {
-    const r0 = o.size ?? 2.2;
-    add({
-      kind: 'spark',
-      path,
-      ease: 'lin',
-      x: path.x0,
-      y: path.y0,
-      age: -((o.delay ?? 0) + i * (o.stagger ?? 18)),
-      life: o.life ?? 550,
-      r0,
-      r1: r0 / 2,
-      col: cols[i % cols.length],
-      trail: o.trail ?? 4,
-      fin: 0.05,
-      fout: 0.55,
-    });
-  }
-}
 
 /** Хвост прежнего заклинания гаснет за ms, отклики полётов больше не срабатывают. Искры касания догорают сами. */
 export function fadeParticles(ms: number): void {

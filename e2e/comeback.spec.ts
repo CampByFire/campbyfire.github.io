@@ -5,7 +5,7 @@ import { at, axe, openGame, seedGame, setTime, sheet, tab, toast } from './helpe
 
 const day = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Задачи дня' });
 
-test('нежить: туман без счёта, три решения с опытом, искра за старт', async ({ page }) => {
+test('нежить: все просроченные дела в журнале, три решения с опытом, искра за старт', async ({ page }) => {
   const s = newState(at(8).getTime());
   const work = s.quests[0].id;
   addGameTask(s, at(8).getTime(), { title: 'Старый отчёт', questId: work, level: 1, due: '2026-10-10' });
@@ -16,13 +16,11 @@ test('нежить: туман без счёта, три решения с оп�
   await seedGame(page, s);
   await openGame(page, { time: at(9) });
 
-  // Нежити больше, чем мест на дороге: дальний конец в тумане, и нежить не пересчитывают.
-  await expect(page.getByRole('button', { name: 'на дороге туман' })).toBeVisible();
-  await expect(page.locator('.road-fog')).toBeAttached();
-  await expect(page.getByText(/ещё \d+ на дороге/)).toHaveCount(0);
+  await expect(page.locator('.task-tag .num-undead')).toHaveCount(5);
 
   // Старая нежить: страшнее не стала, упокоить её выгоднее. Три равных решения.
-  await page.getByRole('button', { name: /Старый скелет на дороге.*Старый отчёт/ }).click();
+  await page.locator('.task-tag').filter({ hasText: 'Старый отчёт' }).click();
+  await page.locator('.sample-title').click();
   const old = sheet(page, 'Старый скелет');
   await expect(old).toContainText('опыта вдвое');
   const choice = old.getByRole('group', { name: 'Что сделать с нежитью' });
@@ -36,12 +34,14 @@ test('нежить: туман без счёта, три решения с оп�
   await expect(page.getByRole('button', { name: /Старый отчёт/ })).toHaveCount(0);
 
   // Отпустить: тоже опыт, а «Вернуть» его забирает.
-  await page.getByRole('button', { name: /Скелет-миньон на дороге.*Оплатить счёт/ }).click();
+  await page.locator('.task-tag').filter({ hasText: 'Оплатить счёт' }).click();
+  await page.locator('.sample-title').click();
   await sheet(page, 'Скелет-миньон').getByRole('button', { name: /Отпустить/ }).click();
   await expect(toast(page)).toContainText('Нежить отпущена на покой: +5 опыта');
 
   // Упокоить: нежить идёт к огню. Через две минуты подряд зажигается искра.
-  await page.getByRole('button', { name: /Скелет-миньон на дороге.*Письмо Ане/ }).click();
+  await page.locator('.task-tag').filter({ hasText: 'Письмо Ане' }).click();
+  await page.locator('.sample-title').click();
   await sheet(page, 'Скелет-миньон').getByRole('button', { name: /Упокоить/ }).click();
   await expect(day(page).getByRole('heading', { name: 'Сейчас у огня' })).toBeVisible();
   await expect(day(page).locator('.fire-line')).toContainText('зажжётся искра: +5 опыта');
@@ -81,9 +81,9 @@ test('возвращение после перерыва: «Костёр жда�
 
   // Сбор сегодня по желанию: сразу к огню.
   await welcome.getByRole('button', { name: 'Сразу к огню' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Лагерь' })).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1, name: 'Мастерская' })).toBeAttached();
   await expect(day(page)).toContainText('Отдохнувший герой: ещё 3 дела сегодня с двойным опытом');
-  await day(page).getByRole('button', { name: 'Позвать к огню' }).click();
+  await day(page).getByRole('button', { name: 'Начать задачу' }).click();
   await day(page).getByRole('button', { name: 'Готово' }).click();
   await expect(day(page)).toContainText('+50 опыта');
   await expect(day(page)).toContainText('отдохнувший герой: +25 опыта');
@@ -92,6 +92,6 @@ test('возвращение после перерыва: «Костёр жда�
   // Второй раз за этот день «Костёр ждал» не встречает.
   await page.reload();
   await expect(page.locator('.app')).toBeVisible();
-  await tab(page, 'Лагерь').click();
+  await tab(page, 'Мастерская').click();
   await expect(sheet(page, 'Костёр ждал')).toHaveCount(0);
 });
