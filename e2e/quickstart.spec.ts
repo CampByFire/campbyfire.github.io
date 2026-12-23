@@ -15,7 +15,7 @@ function yesterday() {
 }
 
 const startDay = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Начать день' });
-const camp = (page: import('@playwright/test').Page) => page.getByRole('heading', { level: 1, name: 'Мастерская' });
+const camp = (page: import('@playwright/test').Page) => page.getByRole('heading', { level: 1, name: 'Лагерь' });
 
 test('быстрый сбор возвращает вчерашние дела и сразу разжигает костёр', async ({ page }) => {
   await seedGame(page, yesterday());
