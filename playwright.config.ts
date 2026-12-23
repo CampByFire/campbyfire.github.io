@@ -11,9 +11,6 @@ if (!existsSync(new URL('./dist/index.html', import.meta.url))) {
 
 const PORT = 4173;
 const CI = !!process.env.CI;
-// Сохранения готовятся в Node, а открываются в браузере. Игровая дата должна совпадать.
-const timezone = 'Europe/Moscow';
-process.env.TZ = timezone;
 
 /** Телефон без привязки к конкретной модели: Chromium с касаниями и мобильной вёрсткой. */
 const phone = (width: number, height: number) => ({
@@ -29,9 +26,9 @@ export default defineConfig({
   // Только в консоль: что упало, видно в логе.
   reporter: 'list',
   use: {
-    baseURL: `http://127.0.0.1:${PORT}/`,
+    baseURL: `http://localhost:${PORT}/`,
     locale: 'ru-RU',
-    timezoneId: timezone,
+    timezoneId: 'Europe/Moscow',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -42,8 +39,8 @@ export default defineConfig({
     { name: 'calm', use: { ...phone(390, 844), reducedMotion: 'reduce' }, testMatch: ['day.spec.ts', 'magic.spec.ts', 'shop.spec.ts'] },
   ],
   webServer: {
-    command: `npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
-    url: `http://127.0.0.1:${PORT}/`,
+    command: `npx vite preview --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}/`,
     reuseExistingServer: !CI,
   },
 });
